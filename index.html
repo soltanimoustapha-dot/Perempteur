@@ -36,7 +36,7 @@ body::before{
   radial-gradient(900px 400px at 100% 0%, rgba(185,138,47,.06), transparent 55%),
   var(--papier);
   display:flex;flex-direction:column;overflow:hidden;z-index:1}
-.screen{display:none;flex:1;overflow-y:auto;padding:0 20px calc(104px + env(safe-area-inset-bottom));scrollbar-width:none;animation:entree .38s cubic-bezier(.22,1,.36,1)}
+.screen{display:none;flex:1;overflow-y:auto;scroll-behavior:smooth;padding:0 20px calc(104px + env(safe-area-inset-bottom));scrollbar-width:none;animation:entree .38s cubic-bezier(.22,1,.36,1)}
 .screen::-webkit-scrollbar{display:none}
 .screen.active{display:block}
 @keyframes entree{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -204,6 +204,28 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .vide{text-align:center;color:var(--encre-2);padding:56px 20px}
 .vide .ve{font-size:46px;filter:drop-shadow(0 6px 14px rgba(70,55,25,.15))}
 .vide p{margin-top:12px;font-size:15px}
+
+/* ---------- Ripple (retour au toucher) ---------- */
+.ripple-box{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:0}
+.ripple{position:absolute;border-radius:50%;background:var(--ripple-color, rgba(255,255,255,.35));transform:scale(0);opacity:1;animation:rip .55s ease-out}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.pacte-card,.modele,.badge,.stat,.freqs button,.encou button,.tab{--ripple-color:rgba(33,30,27,.07)}
+.pacte-card>*,.modele>*,.badge>*,.stat>*,.freqs button>*,.encou button>*,.tab>*,.btn-cire>*,.btn-tenu>*,.tab-plus>*{position:relative;z-index:1}
+
+/* ---------- Tilt (cartes de pacte) ---------- */
+.pacte-card{transform-style:preserve-3d;will-change:transform;transition:transform .22s ease, box-shadow .16s}
+
+/* ---------- Magnétique (boutons clés) ---------- */
+.btn-cire,.btn-tenu,.tab-plus{will-change:transform}
+
+/* ---------- Scroll reveal ---------- */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s cubic-bezier(.22,1,.36,1)}
+.reveal.revealed{opacity:1;transform:translateY(0)}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;transition:none}}
+
+/* ---------- Retour en haut ---------- */
+.back-top{position:absolute;right:18px;bottom:calc(92px + env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;background:var(--carte);color:var(--encre);box-shadow:var(--shadow-sm);border:1px solid var(--ligne);display:flex;align-items:center;justify-content:center;font-size:18px;opacity:0;pointer-events:none;transform:translateY(8px) scale(.9);transition:opacity .25s,transform .25s;z-index:45}
+.back-top.show{opacity:1;pointer-events:auto;transform:translateY(0) scale(1)}
 </style>
 </head>
 <body>
@@ -279,9 +301,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
   <div class="screen" id="scr-profil">
     <div class="hdr"><div><div class="date">Profil</div><h1>Mouss</h1></div><div class="avatar">🧑🏽</div></div>
     <div class="stats">
-      <div class="stat"><div class="v" id="p-tenus">0</div><div class="l">jours tenus</div></div>
-      <div class="stat"><div class="v" id="p-serie">0</div><div class="l">meilleure série</div></div>
-      <div class="stat"><div class="v" id="p-fiab">—</div><div class="l">fiabilité</div></div>
+      <div class="stat reveal"><div class="v" id="p-tenus">0</div><div class="l">jours tenus</div></div>
+      <div class="stat reveal" style="transition-delay:55ms"><div class="v" id="p-serie">0</div><div class="l">meilleure série</div></div>
+      <div class="stat reveal" style="transition-delay:110ms"><div class="v" id="p-fiab">—</div><div class="l">fiabilité</div></div>
     </div>
     <div class="sec-t">Sceaux gagnés</div>
     <div class="badges" id="badges"></div>
@@ -301,6 +323,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   </div>
 
   <div class="toast" id="toast"></div>
+  <button class="back-top" id="back-top" aria-label="Retour en haut">↑</button>
 </div>
 
 <script>
@@ -422,11 +445,11 @@ function renderHome(){
   document.getElementById("j-streak").textContent = best + " j";
 
   var h = "";
-  etat.pacts.forEach(function(p){
+  etat.pacts.forEach(function(p, pi){
     var c = p.checkins[iso(AUJ)] || { moi: false, lui: false };
     var badge = duoAuj(p) ? '<span class="etat ok">Scellé ✓</span>' :
       (c.moi || c.lui) ? '<span class="etat att">En attente</span>' : '<span class="etat ko">À faire</span>';
-    h += '<div class="pacte-card" data-action="ouvrir" data-id="' + p.id + '">';
+    h += '<div class="pacte-card reveal" style="transition-delay:' + (pi * 55) + 'ms" data-action="ouvrir" data-id="' + p.id + '">';
     h += sceauSVG(64, c.moi ? 1 : 0, c.lui ? 1 : 0, p.emoji);
     h += '<div class="info"><h3>' + p.titre + '</h3><div class="meta">🔥 ' + serie(p) + ' j · ' + p.freq + '</div>';
     h += '<div class="duo"><span class="mini-av">🧑🏽</span><span class="mini-av">' + p.partenaire.emoji + '</span>&nbsp;avec ' + p.partenaire.nom + '</div></div>';
@@ -434,6 +457,7 @@ function renderHome(){
   });
   if (!etat.pacts.length) h = '<div class="vide"><div class="ve">🕯️</div><p>Aucun pacte. Scellez le premier — il vous faut juste un ami.</p></div>';
   document.getElementById("liste-pactes").innerHTML = h;
+  observeReveals();
 }
 
 function renderDetail(){
@@ -509,10 +533,11 @@ function renderProfil(){
   document.getElementById("p-serie").textContent = best;
   document.getElementById("p-fiab").textContent = total ? Math.round(100 * faits / total) + " %" : "—";
   var h = "";
-  BADGES.forEach(function(b){
-    h += '<div class="badge' + (b.ok ? '' : ' off') + '"><div class="be">' + b.e + '</div><div class="bn">' + b.n + '</div></div>';
+  BADGES.forEach(function(b, bi){
+    h += '<div class="badge reveal' + (b.ok ? '' : ' off') + '" style="transition-delay:' + (bi * 45) + 'ms"><div class="be">' + b.e + '</div><div class="bn">' + b.n + '</div></div>';
   });
   document.getElementById("badges").innerHTML = h;
+  observeReveals();
 }
 
 /* ================= NAVIGATION ================= */
@@ -528,6 +553,8 @@ function go(t){
   if (t === "new") renderNew();
   if (t === "profil") renderProfil();
   document.getElementById(map[t]).scrollTop = 0;
+  var bt = document.getElementById("back-top");
+  if (bt) bt.classList.remove("show");
 }
 
 /* ================= ACTIONS ================= */
@@ -613,6 +640,114 @@ document.getElementById("app").addEventListener("click", function(e){
   var fn = ACTIONS[el.dataset.action];
   if (fn) fn(el);
 });
+
+/* ================= RIPPLE (retour au toucher) ================= */
+var RIPPLE_SEL = ".pacte-card,.modele,.freqs button,.encou button,.badge,.btn-cire,.btn-tenu,.tab,.tab-plus,[data-action]";
+function ripple(host, x, y){
+  var box = host.querySelector(":scope > .ripple-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "ripple-box";
+    if (!host.style.position) host.style.position = "relative";
+    host.insertBefore(box, host.firstChild);
+  }
+  var r = document.createElement("span");
+  r.className = "ripple";
+  var rect = host.getBoundingClientRect();
+  var size = Math.max(rect.width, rect.height) * 1.5;
+  r.style.width = r.style.height = size + "px";
+  r.style.left = (x - rect.left - size / 2) + "px";
+  r.style.top = (y - rect.top - size / 2) + "px";
+  box.appendChild(r);
+  r.addEventListener("animationend", function(){ r.remove(); });
+}
+document.getElementById("app").addEventListener("pointerdown", function(e){
+  var host = e.target.closest(RIPPLE_SEL);
+  if (!host) return;
+  ripple(host, e.clientX, e.clientY);
+});
+
+/* ================= MAGNÉTIQUE (boutons clés) ================= */
+var MAG_SEL = ".btn-cire,.btn-tenu,.tab-plus";
+(function(){
+  var active = null;
+  function move(e){
+    if (!active) return;
+    var r = active.getBoundingClientRect();
+    var dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+    var dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+    active.style.transform = "translate(" + (dx * 6).toFixed(1) + "px," + (dy * 6).toFixed(1) + "px) scale(.97)";
+  }
+  function release(){
+    if (!active) return;
+    active.style.transform = "";
+    active = null;
+  }
+  document.getElementById("app").addEventListener("pointerdown", function(e){
+    var host = e.target.closest(MAG_SEL);
+    if (!host) return;
+    active = host;
+    move(e);
+  });
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+})();
+
+/* ================= TILT (cartes de pacte) ================= */
+(function(){
+  var active = null;
+  function move(e){
+    if (!active) return;
+    var r = active.getBoundingClientRect();
+    var dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    var dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    active.style.transform = "perspective(600px) rotateY(" + (dx * 5).toFixed(1) + "deg) rotateX(" + (-dy * 5).toFixed(1) + "deg)";
+  }
+  function release(){
+    if (!active) return;
+    active.style.transform = "";
+    active = null;
+  }
+  document.getElementById("app").addEventListener("pointerdown", function(e){
+    var host = e.target.closest(".pacte-card");
+    if (!host) return;
+    active = host;
+  });
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+})();
+
+/* ================= SCROLL REVEAL ================= */
+var revealObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(function(entries){
+  entries.forEach(function(en){
+    if (en.isIntersecting) {
+      en.target.classList.add("revealed");
+      revealObserver.unobserve(en.target);
+    }
+  });
+}, { root: null, threshold: 0.15 }) : null;
+function observeReveals(){
+  document.querySelectorAll(".reveal:not(.revealed)").forEach(function(el){
+    if (revealObserver) revealObserver.observe(el); else el.classList.add("revealed");
+  });
+}
+
+/* ================= RETOUR EN HAUT ================= */
+(function(){
+  var btn = document.getElementById("back-top");
+  document.getElementById("app").addEventListener("scroll", function(e){
+    var s = e.target;
+    if (!s.classList || !s.classList.contains("screen")) return;
+    btn.classList.toggle("show", s.scrollTop > 280 && s.classList.contains("active"));
+  }, true);
+  btn.addEventListener("click", function(){
+    var s = document.querySelector(".screen.active");
+    if (s && s.scrollTo) s.scrollTo({ top: 0, behavior: "smooth" });
+    btn.classList.remove("show");
+  });
+})();
 
 /* Sceau de l'onboarding (animé) */
 (function(){
